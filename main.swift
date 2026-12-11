@@ -22,6 +22,7 @@ import Foundation
 import CoreAudio
 import AudioToolbox
 import IOBluetooth
+import AppKit
 
 let headphoneName = ProcessInfo.processInfo.environment["AH_NAME"] ?? "WH-1000XM4"
 let idleSeconds = Double(ProcessInfo.processInfo.environment["AH_IDLE"] ?? "") ?? 1.5
@@ -199,9 +200,16 @@ func pairedHeadphones() -> IOBluetoothDevice? {
 
 let hardAfter = Double(ProcessInfo.processInfo.environment["AH_HARD_AFTER"] ?? "") ?? 0  // 0 = never
 
+let args = CommandLine.arguments
+if let i = args.firstIndex(of: "--render"), i + 1 < args.count {
+    MainActor.assumeIsolated { StatusBar.renderIcon(to: args[i + 1] + "/menubar-icon.png") }
+    exit(0)
+}
+do {
 guard pairedHeadphones() != nil else { log("No paired device named '\(headphoneName)'"); exit(1) }
-log("AutoHandoff v3 running for '\(headphoneName)', soft release after \(idleSeconds)s of silence" +
+log("AutoHandoff v4 running for '\(headphoneName)', soft release after \(idleSeconds)s of silence" +
     (hardAfter > 0 ? ", disconnect after \(hardAfter)s more" : ""))
+}
 
 enum Mode { case normal, soft, hard }
 var mode = Mode.normal
@@ -213,7 +221,7 @@ var lastReconnectAttempt = Date.distantPast
 func unmuteSpeakers() { if let b = builtInOutputDevice() { setMute(b, false) } }
 
 func backToHeadphones(_ hp: AudioDeviceID, _ why: String) {
-    setDefaultOutput(hp); unmuteSpeakers(); mode = .normal; lastSound = Date()
+    setDefaultOutput(hp); unmuteSpeakers(); mode = .normal; lastSound = Date(); manualHold = false
     if let v = savedVolume {
         // The headset re-syncs its own level (often the phone's) right after the switch,
         // so restore a few times while that settles.
@@ -228,9 +236,35 @@ func backToHeadphones(_ hp: AudioDeviceID, _ why: String) {
     log(why)
 }
 
-func standDown() { unmuteSpeakers(); mode = .normal; log("Other output selected, standing down") }
+func standDown() { unmuteSpeakers(); mode = .normal; manualHold = false; log("Other output selected, standing down") }
+
+var paused = false
+var manualHold = false   // "Send to iPhone now": stay released until the user brings it back
+
+func softRelease(_ bt: IOBluetoothDevice, _ hp: AudioDeviceID, _ why: String) {
+    guard let b = builtInOutputDevice() else { return }
+    savedVolume = getVolume(hp)
+    setMute(b, true)
+    setDefaultOutput(b)
+    mode = .soft; softSince = Date()
+    log(why)
+}
+
+func reportState() {
+    guard let bt = pairedHeadphones() else { StatusBar.shared.update(.absent, name: headphoneName); return }
+    let name = bt.name ?? headphoneName
+    let s: HeadphoneState = paused ? .paused
+        : mode != .normal ? .onPhone
+        : (bt.isConnected() && headphoneOutputDevice() != nil) ? .onMac : .absent
+    StatusBar.shared.update(s, name: name)
+}
 
 func tick() {
+    if !paused { tickCore() }
+    reportState()
+}
+
+func tickCore() {
     guard let bt = pairedHeadphones() else { return }
 
     switch mode {
@@ -241,12 +275,8 @@ func tick() {
         }
         if makingSound(on: hp) || anyMicInUse() { lastSound = Date(); return }
         let silentFor = Date().timeIntervalSince(lastSound)
-        guard silentFor >= idleSeconds, let b = builtInOutputDevice() else { return }
-        savedVolume = getVolume(hp)
-        setMute(b, true)
-        setDefaultOutput(b)
-        mode = .soft; softSince = Date()
-        log("Mac silent \(String(format: "%.1f", silentFor))s → soft release (output moved off headphones)")
+        guard silentFor >= idleSeconds else { return }
+        softRelease(bt, hp, "Mac silent \(String(format: "%.1f", silentFor))s → soft release (output moved off headphones)")
 
     case .soft:
         guard let b = builtInOutputDevice() else { return }
@@ -254,7 +284,7 @@ func tick() {
         if let hp = headphoneOutputDevice(), def == hp { backToHeadphones(hp, "User picked headphones again"); return }
         guard def == b else { standDown(); return }
 
-        if makingSound(on: b) {
+        if !manualHold && makingSound(on: b) {
             if bt.isConnected(), let hp = headphoneOutputDevice() {
                 backToHeadphones(hp, "Mac playing → output back to headphones (instant)")
             } else {
@@ -291,10 +321,38 @@ let worker = DispatchQueue(label: "autohandoff.loop")
 func schedule() {
     worker.asyncAfter(deadline: .now() + (mode == .normal ? 0.5 : 0.25)) { tick(); schedule() }
 }
-schedule()
+    StatusBar.shared.onSend = {
+        worker.async {
+            guard mode == .normal, let bt = pairedHeadphones(), bt.isConnected(),
+                  let hp = headphoneOutputDevice() else { return }
+            manualHold = true
+            softRelease(bt, hp, "Menu → sent to iPhone")
+            reportState()
+        }
+    }
+    StatusBar.shared.onBack = {
+        worker.async {
+            guard let bt = pairedHeadphones() else { return }
+            if mode == .soft, let hp = headphoneOutputDevice() { backToHeadphones(hp, "Menu → back to Mac") }
+            else if mode == .hard { lastReconnectAttempt = Date(); _ = bt.openConnection() }
+            reportState()
+        }
+    }
+    StatusBar.shared.onPause = { p in
+        worker.async {
+            paused = p
+            if p, mode == .soft, let hp = headphoneOutputDevice() { backToHeadphones(hp, "Paused → back to Mac") }
+            log(p ? "Paused from menu" : "Resumed from menu")
+            reportState()
+        }
+    }
+    DispatchQueue.main.async { StatusBar.shared.install() }
+    schedule()
 
 signal(SIGTERM) { _ in
     if let b = builtInOutputDevice() { setMute(b, false) }
     exit(0)
 }
-dispatchMain()
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)   // no Dock icon, no menu bar
+app.run()

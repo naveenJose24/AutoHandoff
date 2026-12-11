@@ -21,6 +21,7 @@ AutoHandoff is a tiny background agent for macOS that fixes this:
 
 - **Mac goes silent for 1.5 s:** it moves the Mac's sound off the headphones (onto the muted built-in speakers). The Mac's audio stream stops, so the headphones switch to the iPhone.
 - **Mac plays again:** sound goes straight back to the headphones. They stay connected over Bluetooth, so there's no 3–5 s reconnect.
+- **Menu bar icon:** a headphone icon with a small SONY label. It's bright when the headphones are on the Mac and dimmed when they're free for the iPhone. Click it for: Send to iPhone now, Bring back to Mac, Pause, Hide menu bar icon.
 - **Keeps your volume:** it restores the Mac's headphone volume after the switch back, so the iPhone's level doesn't carry over.
 - **Fallback:** if an app still holds the headphones, it disconnects them over Bluetooth and reconnects when the Mac plays again.
 - **Never during calls:** it does nothing while any microphone is in use.
@@ -45,9 +46,16 @@ That's it. It starts at every login.
 
 ### Different headphones or timing
 ```bash
-./install.command "WH-1000XM5" 2.5     # name substring as shown in Bluetooth settings, seconds of silence
+./install.command "WH-1000XM5" 2.5 "XM5"   # name as shown in Bluetooth settings, seconds of silence, menu bar label
 ```
 Works with any multipoint headphones whose name you pass (WH-1000XM5, Bose QC, Jabra, …). Only tested with WH-1000XM4.
+
+### Menu bar icon
+Hide it from its own menu (**Hide menu bar icon**) or with `./install.command icon off`. AutoHandoff keeps working either way. Show it again:
+```bash
+./install.command icon on
+```
+Change the label under the icon (default `SONY`) with a third option: `./install.command "WH-1000XM5" 1.5 "XM5"`.
 
 ### Uninstall
 ```bash
@@ -64,7 +72,7 @@ tail -f ~/Library/Logs/AutoHandoff.log
 - **The headphones connect to only 2 devices at a time.** Run it on the Mac you pair with your phone.
 - **If the iPhone is still playing,** the headphones won't switch back to the Mac until you pause the iPhone. That's how the headphones' multipoint works.
 - **System Audio Recording** is used only to check whether the Mac is making sound (a 0.2 s peak level). Nothing is recorded, saved or sent anywhere. AutoHandoff makes no network connections.
-- **The binary is ad-hoc signed, not notarized.** `install.command` clears the download quarantine flag on the copy it installs. If you'd rather build it yourself, read `main.swift` (about 300 lines) and run `./build.sh install` (needs Xcode Command Line Tools).
+- **The binary is ad-hoc signed, not notarized.** `install.command` clears the download quarantine flag on the copy it installs. If you'd rather build it yourself, read `main.swift` and `menubar.swift` (about 470 lines) and run `./build.sh install` (needs Xcode Command Line Tools).
 
 ## How it works
 

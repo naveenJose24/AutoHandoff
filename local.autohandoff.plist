@@ -10,6 +10,7 @@
     <dict>
         <key>AH_NAME</key><string>WH-1000XM4</string>
         <key>AH_IDLE</key><string>1.5</string>
+        <key>AH_LABEL</key><string>SONY</string>
         <key>AH_HARD_AFTER</key><string>0</string>
     </dict>
     <key>RunAtLoad</key><true/>

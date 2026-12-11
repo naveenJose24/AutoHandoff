@@ -98,6 +98,9 @@ footer{color:var(--mute);font-size:14px}
 <div class="code"><pre id="c2">./install.command "WH-1000XM5" 2.5</pre><button data-c="c2">Copy</button></div>
 <p>Uninstall:</p>
 <div class="code"><pre id="c3">./install.command uninstall</pre><button data-c="c3">Copy</button></div>
+<p>Hide or show the menu bar icon:</p>
+<div class="code"><pre id="c5">./install.command icon off
+./install.command icon on</pre><button data-c="c5">Copy</button></div>
 <p>See what it's doing:</p>
 <div class="code"><pre id="c4">tail -f ~/Library/Logs/AutoHandoff.log</pre><button data-c="c4">Copy</button></div>
 </div>
@@ -111,6 +114,7 @@ footer{color:var(--mute);font-size:14px}
 <ul class="plain">
 <li><b>Mac silent for 1.5 s:</b> the Mac's sound moves to its built-in speakers, muted. The Mac stops streaming, so the headphones switch to the iPhone, but they stay connected to the Mac.</li>
 <li><b>Mac plays again:</b> sound goes straight back to the headphones. No 3–5 s Bluetooth reconnect.</li>
+<li><b>Menu bar icon:</b> a headphone icon with a small SONY label, dimmed while the headphones are free for the iPhone. Its menu sends them to the iPhone, brings them back, pauses, or hides the icon.</li>
 <li><b>Keeps your volume:</b> the Mac's headphone volume is restored after the switch back, so the iPhone's level doesn't carry over.</li>
 <li><b>An app won't let go:</b> it disconnects over Bluetooth instead, and reconnects when the Mac plays.</li>
 <li><b>During calls:</b> it does nothing while any microphone is in use.</li>
@@ -125,7 +129,7 @@ footer{color:var(--mute);font-size:14px}
 <tr><td data-l="Question">Three devices?</td><td data-l="Answer">The XM4 holds only 2 connections. Run it on the Mac you pair with your phone.</td></tr>
 <tr><td data-l="Question">iPhone still playing?</td><td data-l="Answer">The headphones stay on the iPhone until you pause it. That's how multipoint works.</td></tr>
 <tr><td data-l="Question">Is it recording me?</td><td data-l="Answer">No. It reads a 0.2 s peak level to tell sound from silence. Nothing is saved or sent; it makes no network connections.</td></tr>
-<tr><td data-l="Question">Is it signed?</td><td data-l="Answer">Ad-hoc signed, not notarized. Read the ~300-line source and build it yourself with <code>./build.sh install</code> if you prefer.</td></tr>
+<tr><td data-l="Question">Is it signed?</td><td data-l="Answer">Ad-hoc signed, not notarized. Read the ~470-line source and build it yourself with <code>./build.sh install</code> if you prefer.</td></tr>
 <tr><td data-l="Question">Other brands?</td><td data-l="Answer">Should work with any multipoint headphones by name. Tested only with WH-1000XM4.</td></tr>
 </tbody>
 </table>

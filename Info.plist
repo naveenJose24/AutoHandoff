@@ -6,6 +6,8 @@
     <string>local.autohandoff</string>
     <key>CFBundleName</key>
     <string>AutoHandoff</string>
+    <key>LSUIElement</key>
+    <true/>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>AutoHandoff disconnects and reconnects your headphones so they can switch to your iPhone.</string>
     <key>NSAudioCaptureUsageDescription</key>
