@@ -101,6 +101,19 @@ func setDefaultOutput(_ dev: AudioDeviceID) {
                                UInt32(MemoryLayout<AudioDeviceID>.size), &d)
 }
 
+// Virtual main volume (0...1) of an output device; what the menu-bar slider shows.
+func getVolume(_ dev: AudioDeviceID) -> Float32? {
+    var a = addr(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput)
+    var v: Float32 = 0; var size = UInt32(MemoryLayout<Float32>.size)
+    return AudioObjectGetPropertyData(dev, &a, 0, nil, &size, &v) == noErr ? v : nil
+}
+
+func setVolume(_ dev: AudioDeviceID, _ v: Float32) {
+    var a = addr(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput)
+    var x = v
+    AudioObjectSetPropertyData(dev, &a, 0, nil, UInt32(MemoryLayout<Float32>.size), &x)
+}
+
 func setMute(_ dev: AudioDeviceID, _ on: Bool) {
     var a = addr(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput); var v: UInt32 = on ? 1 : 0
     AudioObjectSetPropertyData(dev, &a, 0, nil, UInt32(MemoryLayout<UInt32>.size), &v)
@@ -194,12 +207,24 @@ enum Mode { case normal, soft, hard }
 var mode = Mode.normal
 var lastSound = Date()
 var softSince = Date()
+var savedVolume: Float32?   // headphone volume before handoff, restored on return
 var lastReconnectAttempt = Date.distantPast
 
 func unmuteSpeakers() { if let b = builtInOutputDevice() { setMute(b, false) } }
 
 func backToHeadphones(_ hp: AudioDeviceID, _ why: String) {
     setDefaultOutput(hp); unmuteSpeakers(); mode = .normal; lastSound = Date()
+    if let v = savedVolume {
+        // The headset re-syncs its own level (often the phone's) right after the switch,
+        // so restore a few times while that settles.
+        for d in [0.2, 0.8, 1.6, 3.0] {
+            worker.asyncAfter(deadline: .now() + d) {
+                guard mode == .normal, let cur = headphoneOutputDevice(), defaultOutput() == cur else { return }
+                if let now = getVolume(cur), abs(now - v) > 0.01 { setVolume(cur, v) }
+            }
+        }
+        log("Restoring headphone volume to \(Int(v * 100))%")
+    }
     log(why)
 }
 
@@ -217,6 +242,7 @@ func tick() {
         if makingSound(on: hp) || anyMicInUse() { lastSound = Date(); return }
         let silentFor = Date().timeIntervalSince(lastSound)
         guard silentFor >= idleSeconds, let b = builtInOutputDevice() else { return }
+        savedVolume = getVolume(hp)
         setMute(b, true)
         setDefaultOutput(b)
         mode = .soft; softSince = Date()
