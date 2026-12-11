@@ -1,6 +1,17 @@
-# AutoHandoff
+<p align="center">
+  <img src="docs/banner.svg" alt="AutoHandoff: Mac goes quiet, your headphones switch to your iPhone" width="100%">
+</p>
 
-**Website: https://naveenjose24.github.io/AutoHandoff/**
+<p align="center">
+  <a href="https://github.com/naveenJose24/AutoHandoff/releases/latest"><img src="https://img.shields.io/github/v/release/naveenJose24/AutoHandoff?label=download&color=0b5d63" alt="Download"></a>
+  <img src="https://img.shields.io/badge/macOS-14.2%2B-0b5d63" alt="macOS 14.2+">
+  <img src="https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-supported-0b5d63" alt="Apple Silicon and Intel">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0b5d63" alt="MIT license"></a>
+</p>
+
+<p align="center"><b><a href="https://naveenjose24.github.io/AutoHandoff/">Website</a> · <a href="https://github.com/naveenJose24/AutoHandoff/releases/latest">Download</a> · <a href="#install">Install</a> · <a href="https://github.com/naveenJose24/AutoHandoff/issues">Report a problem</a></b></p>
+
+# AutoHandoff
 
 **Makes Sony WH-1000XM4 (and other multipoint headphones) switch from your Mac to your iPhone automatically.**
 
@@ -65,4 +76,4 @@ tail -f ~/Library/Logs/AutoHandoff.log
 
 ## License
 
-MIT
+MIT. Not affiliated with Sony or Apple. The illustration is original artwork, not a product photo.
