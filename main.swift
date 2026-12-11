@@ -352,6 +352,18 @@ func schedule() {
             reportState()
         }
     }
+    // Listening mode (NC / Ambient / Off) over the Sony control channel.
+    StatusBar.shared.onRefreshMode = {
+        SonyControl.shared.readMode { m in StatusBar.shared.showMode(m) }
+    }
+    StatusBar.shared.onSetMode = { m in
+        log("Menu → set listening mode \(m)")
+        SonyControl.shared.setMode(m) { ok in
+            // Re-read so the checkmark reflects the real state even if the set was refused.
+            SonyControl.shared.readMode { StatusBar.shared.showMode($0) }
+            log("Listening mode set \(ok ? "ok" : "failed")")
+        }
+    }
     DispatchQueue.main.async { StatusBar.shared.install() }
     schedule()
 

@@ -4,10 +4,15 @@ set -e
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 cd "$(dirname "$0")"
 
-xcrun swiftc -O main.swift menubar.swift -o AutoHandoff \
+xcrun swiftc -O main.swift menubar.swift control.swift -o AutoHandoff \
   -framework CoreAudio -framework AudioToolbox -framework IOBluetooth \
   -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist
-codesign -s - -f -i local.autohandoff AutoHandoff
+# Sign away from Info.plist: next to it, codesign treats the folder as a bundle and the
+# lone copied binary then fails signature validation. The usage strings are already inside
+# the Mach-O (__info_plist section), so an isolated ad-hoc signature is self-contained.
+_t=$(mktemp -d); cp AutoHandoff "$_t/AutoHandoff"
+codesign -s - -f -i local.autohandoff "$_t/AutoHandoff"
+mv "$_t/AutoHandoff" AutoHandoff; rmdir "$_t"
 echo "Built ./AutoHandoff"
 
 if [[ "$1" == "install" ]]; then

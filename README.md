@@ -21,7 +21,8 @@ AutoHandoff is a tiny background agent for macOS that fixes this:
 
 - **Mac goes silent for 1.5 s:** it moves the Mac's sound off the headphones (onto the muted built-in speakers). The Mac's audio stream stops, so the headphones switch to the iPhone.
 - **Mac plays again:** sound goes straight back to the headphones. They stay connected over Bluetooth, so there's no 3–5 s reconnect.
-- **Menu bar icon:** a headphone icon with a small SONY label. It's bright when the headphones are on the Mac and dimmed when they're free for the iPhone. Click it for: Send to iPhone now, Bring back to Mac, Pause, Hide menu bar icon.
+- **Menu bar icon:** a headphone icon with a small SONY label. It's bright when the headphones are on the Mac and dimmed when they're free for the iPhone. Click it for: Listening Mode, Send to iPhone now, Bring back to Mac, Pause, Hide menu bar icon.
+- **Listening Mode in the menu:** switch the headphones between **Noise Cancelling**, **Ambient Sound** and **Off** straight from the SONY menu, with a checkmark on the current mode — no need to open the Sony app or hunt for the earcup button. (XM4 only for now; needs the Sony app on your phone closed, since the headphones take one control app at a time.)
 - **Keeps your volume:** it restores the Mac's headphone volume after the switch back, so the iPhone's level doesn't carry over.
 - **Fallback:** if an app still holds the headphones, it disconnects them over Bluetooth and reconnects when the Mac plays again.
 - **Never during calls:** it does nothing while any microphone is in use.
@@ -72,7 +73,8 @@ tail -f ~/Library/Logs/AutoHandoff.log
 - **The headphones connect to only 2 devices at a time.** Run it on the Mac you pair with your phone.
 - **If the iPhone is still playing,** the headphones won't switch back to the Mac until you pause the iPhone. That's how the headphones' multipoint works.
 - **System Audio Recording** is used only to check whether the Mac is making sound (a 0.2 s peak level). Nothing is recorded, saved or sent anywhere. AutoHandoff makes no network connections.
-- **The binary is ad-hoc signed, not notarized.** `install.command` clears the download quarantine flag on the copy it installs. If you'd rather build it yourself, read `main.swift` and `menubar.swift` (about 470 lines) and run `./build.sh install` (needs Xcode Command Line Tools).
+- **Listening Mode talks to the headphones directly.** It uses Sony's own Bluetooth control channel to read and set Noise Cancelling / Ambient / Off. The channel is opened only for a moment around a menu action and closed a few seconds later, so it never keeps the headphones tied to the Mac. The headphones allow one control app at a time, so close the Sony app on your phone while using it.
+- **The binary is ad-hoc signed, not notarized.** `install.command` clears the download quarantine flag on the copy it installs. If you'd rather build it yourself, read `main.swift`, `menubar.swift` and `control.swift` (about 800 lines) and run `./build.sh install` (needs Xcode Command Line Tools).
 
 ## How it works
 
@@ -81,6 +83,7 @@ tail -f ~/Library/Logs/AutoHandoff.log
 - After the silence timeout, it switches the default output device to the built-in speakers (muted).
 - When those speakers start making sound, the default output switches back to the headphones.
 - If an app still holds the headphones, `IOBluetoothDevice.closeConnection()` / `openConnection()` handle the fallback.
+- Listening Mode uses an `IOBluetoothRFCOMMChannel` to Sony's control service, on its own thread, opened per action and closed after a short idle.
 - It runs as a user LaunchAgent: `~/Library/LaunchAgents/local.autohandoff.plist`.
 
 ## License

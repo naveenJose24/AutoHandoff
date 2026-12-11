@@ -6,12 +6,17 @@ import AppKit
 
 enum HeadphoneState: Equatable { case absent, onMac, onPhone, paused }
 
-final class StatusBar: NSObject {
+final class StatusBar: NSObject, NSMenuDelegate {
     static let shared = StatusBar()
     private var item: NSStatusItem?
     private var state = HeadphoneState.absent
     private var name = "Headphones"
     private let stateLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let modeHeader = NSMenuItem(title: "Listening Mode", action: nil, keyEquivalent: "")
+    private let ncItem = NSMenuItem(title: "Noise Cancelling", action: #selector(setNC), keyEquivalent: "")
+    private let ambItem = NSMenuItem(title: "Ambient Sound", action: #selector(setAmb), keyEquivalent: "")
+    private let offItem = NSMenuItem(title: "Off", action: #selector(setOff), keyEquivalent: "")
+    private let modeSep = NSMenuItem.separator()
     private let sendItem = NSMenuItem(title: "Send to iPhone now", action: #selector(send), keyEquivalent: "")
     private let backItem = NSMenuItem(title: "Bring back to Mac", action: #selector(back), keyEquivalent: "")
     private let pauseItem = NSMenuItem(title: "Pause AutoHandoff", action: #selector(togglePause), keyEquivalent: "")
@@ -20,22 +25,72 @@ final class StatusBar: NSObject {
     /// Show the icon again with:  ./install.command icon on
     static let prefs = UserDefaults.standard   // domain = bundle id "local.autohandoff"
     private var iconHidden = StatusBar.prefs.bool(forKey: "hideIcon")
+    /// nil = not read yet / unreachable (Sony app holds the channel).
+    private var mode: Listening?
+    private var modeBusy = false
 
     var onSend: () -> Void = {}
     var onBack: () -> Void = {}
     var onPause: (Bool) -> Void = { _ in }
+    /// Ask for the current mode (menu opening). Reply via `showMode`.
+    var onRefreshMode: () -> Void = {}
+    /// User picked a mode. Reply via `showMode` once applied.
+    var onSetMode: (Listening) -> Void = { _ in }
 
     /// Call on main thread once at launch.
     func install() {
         let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu()
+        menu.delegate = self
         stateLine.isEnabled = false
-        for m in [sendItem, backItem, pauseItem, hideItem] { m.target = self }
-        menu.items = [stateLine, .separator(), sendItem, backItem, .separator(), pauseItem, hideItem]
+        modeHeader.isEnabled = false
+        for m in [ncItem, ambItem, offItem, sendItem, backItem, pauseItem, hideItem] { m.target = self }
+        menu.items = [stateLine, .separator(),
+                      modeHeader, ncItem, ambItem, offItem, modeSep,
+                      sendItem, backItem, .separator(), pauseItem, hideItem]
         it.menu = menu
         item = it
         render()
     }
+
+    // MARK: listening mode
+
+    /// Show the current mode (or nil = unreachable) in the menu. Call on any thread.
+    func showMode(_ m: Listening?) {
+        DispatchQueue.main.async {
+            self.modeBusy = false
+            self.mode = m
+            self.renderMode()
+        }
+    }
+
+    private func renderMode() {
+        let connected = state == .onMac || state == .onPhone
+        for m in [modeHeader, ncItem, ambItem, offItem] { m.isHidden = !connected }
+        modeSep.isHidden = !connected
+        ncItem.state = mode == .nc ? .on : .off
+        ambItem.state = mode == .ambient ? .on : .off
+        offItem.state = mode == .off ? .on : .off
+        let reachable = mode != nil || modeBusy
+        for m in [ncItem, ambItem, offItem] { m.isEnabled = reachable && !modeBusy }
+        modeHeader.title = modeBusy ? "Listening Mode — working…"
+            : (mode == nil ? "Listening Mode — open, close Sony app on phone" : "Listening Mode")
+    }
+
+    // NSMenuDelegate: refresh the current mode each time the menu opens.
+    func menuWillOpen(_ menu: NSMenu) {
+        if state == .onMac || state == .onPhone { onRefreshMode() }
+    }
+
+    private func pick(_ m: Listening) {
+        guard !modeBusy else { return }
+        modeBusy = true; renderMode()
+        onSetMode(m)
+    }
+
+    @objc private func setNC() { pick(.nc) }
+    @objc private func setAmb() { pick(.ambient) }
+    @objc private func setOff() { pick(.off) }
 
     /// Call from any thread.
     func update(_ s: HeadphoneState, name: String) {
@@ -59,6 +114,7 @@ final class StatusBar: NSObject {
         sendItem.isHidden = state != .onMac
         backItem.isHidden = state != .onPhone
         pauseItem.title = state == .paused ? "Resume AutoHandoff" : "Pause AutoHandoff"
+        renderMode()
     }
 
     /// Headphones symbol with a small label (default "SONY", env AH_LABEL) underneath, as a template image.
