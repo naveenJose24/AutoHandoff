@@ -1,5 +1,7 @@
 # AutoHandoff
 
+**Website: https://naveenjose24.github.io/AutoHandoff/**
+
 **Makes Sony WH-1000XM4 (and other multipoint headphones) switch from your Mac to your iPhone automatically.**
 
 With multipoint, the headphones only switch to your iPhone after the Mac stops streaming audio. macOS often keeps that stream open after you pause. A paused browser tab, Spotify or Zoom is enough. So the iPhone never gets the headphones until you disconnect them by hand in the Mac's Bluetooth settings.
