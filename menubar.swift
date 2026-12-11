@@ -18,7 +18,7 @@ final class StatusBar: NSObject {
     private let hideItem = NSMenuItem(title: "Hide menu bar icon", action: #selector(hideIcon), keyEquivalent: "")
     /// Settings live in the "local.autohandoff" defaults domain.
     /// Show the icon again with:  ./install.command icon on
-    static let prefs = UserDefaults(suiteName: "local.autohandoff") ?? .standard
+    static let prefs = UserDefaults.standard   // domain = bundle id "local.autohandoff"
     private var iconHidden = StatusBar.prefs.bool(forKey: "hideIcon")
 
     var onSend: () -> Void = {}

@@ -253,9 +253,9 @@ func softRelease(_ bt: IOBluetoothDevice, _ hp: AudioDeviceID, _ why: String) {
 func reportState() {
     guard let bt = pairedHeadphones() else { StatusBar.shared.update(.absent, name: headphoneName); return }
     let name = bt.name ?? headphoneName
-    let s: HeadphoneState = paused ? .paused
-        : mode != .normal ? .onPhone
-        : (bt.isConnected() && headphoneOutputDevice() != nil) ? .onMac : .absent
+    // Not connected to this Mac (off, out of range, Bluetooth off) → no icon at all.
+    guard bt.isConnected() else { StatusBar.shared.update(.absent, name: name); return }
+    let s: HeadphoneState = paused ? .paused : mode != .normal ? .onPhone : .onMac
     StatusBar.shared.update(s, name: name)
 }
 
@@ -279,6 +279,12 @@ func tickCore() {
         softRelease(bt, hp, "Mac silent \(String(format: "%.1f", silentFor))s → soft release (output moved off headphones)")
 
     case .soft:
+        // Headphones switched off / out of range while released: give the Mac its speakers back.
+        if !bt.isConnected() {
+            unmuteSpeakers(); mode = .normal; manualHold = false
+            log("Headphones disconnected → speakers unmuted")
+            return
+        }
         guard let b = builtInOutputDevice() else { return }
         let def = defaultOutput()
         if let hp = headphoneOutputDevice(), def == hp { backToHeadphones(hp, "User picked headphones again"); return }
