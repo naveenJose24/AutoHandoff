@@ -1,0 +1,66 @@
+# AutoHandoff
+
+**Makes Sony WH-1000XM4 (and other multipoint headphones) switch from your Mac to your iPhone automatically.**
+
+With multipoint, the headphones only switch to your iPhone after the Mac stops streaming audio. macOS often keeps that stream open after you pause. A paused browser tab, Spotify or Zoom is enough. So the iPhone never gets the headphones until you disconnect them by hand in the Mac's Bluetooth settings.
+
+AutoHandoff is a tiny background agent for macOS that fixes this:
+
+- **Mac goes silent for 1.5 s:** it moves the Mac's sound off the headphones (onto the muted built-in speakers). The Mac's audio stream stops, so the headphones switch to the iPhone.
+- **Mac plays again:** sound goes straight back to the headphones. They stay connected over Bluetooth, so there's no 3–5 s reconnect.
+- **Fallback:** if an app still holds the headphones, it disconnects them over Bluetooth and reconnects when the Mac plays again.
+- **Never during calls:** it does nothing while any microphone is in use.
+- **Leaves other headphones alone:** it does nothing unless your target headphones are connected and selected as the Mac's sound output, so AirPods automatic switching is untouched.
+
+Measured on a Mac mini with WH-1000XM4: the Mac lets go about 2 s after you pause (default settings). After that, the headphones take another 1–2 s to start playing the iPhone's audio; that part happens in Sony's firmware.
+
+## Install
+
+Needs macOS 14.2 or newer (Apple Silicon or Intel). No Xcode needed.
+
+1. Download `AutoHandoff-installer.zip` from [Releases](../../releases/latest) and unzip it.
+2. In Terminal:
+   ```bash
+   cd ~/Downloads/AutoHandoff
+   ./install.command
+   ```
+3. Allow the two macOS pop-ups: **Bluetooth** and **System Audio Recording**.
+   No pop-up? System Settings → Privacy & Security → add `~/Applications/AutoHandoff` under **Bluetooth** and under **Screen & System Audio Recording** (system audio section).
+
+That's it. It starts at every login.
+
+### Different headphones or timing
+```bash
+./install.command "WH-1000XM5" 2.5     # name substring as shown in Bluetooth settings, seconds of silence
+```
+Works with any multipoint headphones whose name you pass (WH-1000XM5, Bose QC, Jabra, …). Only tested with WH-1000XM4.
+
+### Uninstall
+```bash
+./install.command uninstall
+```
+
+### Log
+```bash
+tail -f ~/Library/Logs/AutoHandoff.log
+```
+
+## Good to know
+
+- **The headphones connect to only 2 devices at a time.** Run it on the Mac you pair with your phone.
+- **If the iPhone is still playing,** the headphones won't switch back to the Mac until you pause the iPhone. That's how the headphones' multipoint works.
+- **System Audio Recording** is used only to check whether the Mac is making sound (a 0.2 s peak level). Nothing is recorded, saved or sent anywhere. AutoHandoff makes no network connections.
+- **The binary is ad-hoc signed, not notarized.** `install.command` clears the download quarantine flag on the copy it installs. If you'd rather build it yourself, read `main.swift` (about 270 lines) and run `./build.sh install` (needs Xcode Command Line Tools).
+
+## How it works
+
+- `kAudioDevicePropertyDeviceIsRunningSomewhere` checks whether the headphones' output is open at all.
+- If it is open, a short CoreAudio process tap (`CATapDescription`) checks for real sound. It only runs while an output is already running, so the Mac never looks busier than it is.
+- After the silence timeout, it switches the default output device to the built-in speakers (muted).
+- When those speakers start making sound, the default output switches back to the headphones.
+- If an app still holds the headphones, `IOBluetoothDevice.closeConnection()` / `openConnection()` handle the fallback.
+- It runs as a user LaunchAgent: `~/Library/LaunchAgents/local.autohandoff.plist`.
+
+## License
+
+MIT
