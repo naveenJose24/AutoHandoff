@@ -45,6 +45,20 @@ final class StatusBar: NSObject, NSMenuDelegate {
         stateLine.isEnabled = false
         modeHeader.isEnabled = false
         for m in [ncItem, ambItem, offItem, sendItem, backItem, pauseItem, hideItem] { m.target = self }
+        // SF Symbol icons, AirPods-style (checkmark column + icon + text).
+        stateLine.image = StatusBar.menuSymbol("headphones")
+        ncItem.image    = StatusBar.menuSymbol("waveform.badge.xmark")
+        ambItem.image   = StatusBar.menuSymbol("ear.and.waveform")
+        offItem.image   = StatusBar.menuSymbol("waveform.badge.minus")
+        sendItem.image  = StatusBar.menuSymbol("iphone")
+        backItem.image  = StatusBar.menuSymbol("laptopcomputer")
+        hideItem.image  = StatusBar.menuSymbol("eye.slash")
+        // macOS 27 (Golden Gate) hides menu-item images by default; opt back in.
+        if #available(macOS 27.0, *) {
+            for m in [stateLine, ncItem, ambItem, offItem, sendItem, backItem, pauseItem, hideItem] {
+                m.preferredImageVisibility = .visible
+            }
+        }
         menu.items = [stateLine, .separator(),
                       modeHeader, ncItem, ambItem, offItem, modeSep,
                       sendItem, backItem, .separator(), pauseItem, hideItem]
@@ -114,7 +128,19 @@ final class StatusBar: NSObject, NSMenuDelegate {
         sendItem.isHidden = state != .onMac
         backItem.isHidden = state != .onPhone
         pauseItem.title = state == .paused ? "Resume AutoHandoff" : "Pause AutoHandoff"
+        pauseItem.image = StatusBar.menuSymbol(state == .paused ? "play.circle" : "pause.circle")
         renderMode()
+    }
+
+    /// Hierarchical SF Symbol for a menu item — the muted, glassy AirPods-menu look:
+    /// soft gray that blends with the menu (dimmer than the text), with hierarchical depth.
+    /// Uses secondaryLabelColor, not the system accent, so it never comes out loud/red.
+    static func menuSymbol(_ name: String) -> NSImage? {
+        let base = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+        let cfg = base.applying(NSImage.SymbolConfiguration(hierarchicalColor: .secondaryLabelColor))
+        let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(cfg)
+        img?.isTemplate = false   // keep the gray tint; a template would re-tint it to full text color
+        return img
     }
 
     /// Headphones symbol with a small label (default "SONY", env AH_LABEL) underneath, as a template image.
